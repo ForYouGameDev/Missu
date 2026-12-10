@@ -8,3 +8,4 @@ Modes (top-right buttons): full screen / window / mini side popup (always-on-top
 Fallback: WebView2 na ho to default browser me khulta hai.
 Not verified yet (built without Windows here): PyInstaller/Inno build, pywebview window moves on your DPI, llama.cpp release asset name (win-cpu-x64), AVX on J3710. First Actions run me errors aaye to log bhejo.
 RAM: Missu start = model load (background, UI par "Missu jag rahi hai…"). Missu close = model unload (llama-server band; Windows Job Object se crash/force-close par bhi band). App band = AI RAM 0. Optional: config.json `idle_unload_seconds` (>0) chalte hue bhi idle par unload karega; band hone par pehle message par auto-load.
+Engine download: ab latest 12 releases scan hote hain (win-cpu-x64 / noavx / avx), tar.gz bhi chalta hai, pinned fallback tag b10621. Fail par screen par available asset names dikhte hain.

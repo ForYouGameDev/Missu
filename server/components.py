@@ -1,7 +1,9 @@
 """First-run downloader + llama-server process manager (stdlib only)."""
-import json, os, re, subprocess, threading, time, urllib.request, urllib.error, zipfile, shutil
+import json, os, re, subprocess, tarfile, threading, time, urllib.request, urllib.error, zipfile, shutil
 
-LLAMA_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
+LLAMA_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=12"
+ENGINE_PATTERNS = [r"win-cpu-x64", r"cpu-win-x64", r"win-noavx-x64", r"win-avx-x64"]   # newest naming first
+ENGINE_FALLBACK = "https://github.com/ggml-org/llama.cpp/releases/download/b10621/llama-b10621-bin-win-cpu-x64.zip"
 MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q5_k_m.gguf"
 MODEL_MIN_BYTES = 300_000_000
 UA = {"User-Agent": "MissuAI-installer"}
@@ -65,6 +67,27 @@ class Setup:
         self.status = {"stage": "idle", "pct": 0, "msg": "", "error": "", "running": False}
         self.proc, self.last_used, self.busy = None, time.time(), 0
 
+    def find_engine_url(self):
+        """Scan the latest releases (newest first) for a Windows CPU build; fall back to a pinned known tag."""
+        names = []
+        try:
+            rels = json.load(urllib.request.urlopen(urllib.request.Request(LLAMA_API, headers=UA), timeout=30))
+            for pat in ENGINE_PATTERNS:
+                for rel in rels:
+                    if rel.get("draft"): continue
+                    for a in rel.get("assets", []):
+                        n = a["name"]
+                        if "win" in n: names.append(n)
+                        if re.search(pat, n) and n.endswith((".zip", ".tar.gz")) and "cudart" not in n:
+                            return a["browser_download_url"]
+        except Exception as e:
+            names.append(f"(API error: {e})")
+        try:    # pinned fallback
+            urllib.request.urlopen(urllib.request.Request(ENGINE_FALLBACK, headers={**UA, "Range": "bytes=0-0"}), timeout=30).close()
+            return ENGINE_FALLBACK
+        except Exception:
+            raise RuntimeError("Engine release nahi mila. Mile naam: " + (", ".join(sorted(set(names))[:6]) or "koi nahi") + " — internet/GitHub access check karo.")
+
     def choose(self, q):
         q = q if q in ("q5_k_m", "q4_k_m") else "q5_k_m"
         self.quant = q
@@ -97,15 +120,14 @@ class Setup:
             if shutil.disk_usage(self.home).free < 1_500_000_000: raise RuntimeError("Kam se kam 1.5 GB free disk chahiye.")
             if not self.server_exe():
                 self._set("engine", 0, "Missu engine (llama.cpp) dhoondh rahi hoon…")
-                rel = json.load(urllib.request.urlopen(urllib.request.Request(LLAMA_API, headers=UA), timeout=30))
-                assets = [a for a in rel["assets"] if a["name"].endswith(".zip")]
-                pick = next((a for a in assets if re.search(r"win-cpu-x64", a["name"])), None) or \
-                       next((a for a in assets if re.search(r"win.*(noavx|avx\.)", a["name"])), None)
-                if not pick: raise RuntimeError("Windows CPU build release me nahi mila.")
-                z = os.path.join(self.home, "engine.zip")
-                download(pick["browser_download_url"], z, lambda d, t: self._set("engine", int(d * 100 / t) if t else 0, f"Engine download {d >> 20} MB"))
+                url = self.find_engine_url()
+                z = os.path.join(self.home, "engine.pkg")
+                download(url, z, lambda d, t: self._set("engine", int(d * 100 / t) if t else 0, f"Engine download {d >> 20} MB"))
                 self._set("engine", 100, "Engine unpack ho raha hai…")
-                with zipfile.ZipFile(z) as zf: zf.extractall(self.bin_dir)
+                if zipfile.is_zipfile(z):
+                    with zipfile.ZipFile(z) as zf: zf.extractall(self.bin_dir)
+                else:
+                    with tarfile.open(z) as tf: tf.extractall(self.bin_dir)
                 os.remove(z)
                 exe = self.server_exe()
                 if not exe: raise RuntimeError("llama-server zip me nahi mila.")
