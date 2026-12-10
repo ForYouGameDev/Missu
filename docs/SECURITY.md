@@ -1,0 +1,1 @@
+Loopback only; Origin check; owner PIN (sha256, memory tokens); unknown = least privilege; audit table; memory delete propagates to FTS; no capture features yet (mic is browser-managed, user-started). Todo: PIN salting/KDF, DB encryption, LAN pairing tokens.

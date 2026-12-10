@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#dfeafa">
+<title>Missu — Personal Space</title>
+<style>
+:root{--ink:#526789;--muted:#8496b5;--glass:rgba(255,255,255,.32);--line:rgba(255,255,255,.72)}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+body{background:radial-gradient(ellipse at 50% 47%,#fff 0,rgba(239,247,255,.8) 22%,transparent 51%),radial-gradient(ellipse at 8% 12%,#b9d8f8b8,transparent 42%),radial-gradient(ellipse at 92% 82%,#d6c8f2b8,transparent 45%),linear-gradient(145deg,#dceafa,#e9e9fb 52%,#d7e8f8)}
+body:before{content:"";position:fixed;inset:-30%;pointer-events:none;background:repeating-radial-gradient(ellipse at center,transparent 0 78px,#ffffff24 80px 82px,transparent 85px 130px);animation:ambient 42s linear infinite}
+@keyframes ambient{to{transform:rotate(360deg)}}
+#app{position:relative;width:100%;height:100svh;min-height:100%;overflow:hidden;isolation:isolate}
+#app:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 35%,#d8e4f51c 72%,#b8c9e52b 100%);z-index:0}
+.scene{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;z-index:1}
+.ambient-glow{position:absolute;width:min(110vw,900px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#ffffffc9 0,#c9e6ff4c 32%,#d8ccff24 52%,transparent 70%);filter:blur(14px)}
+.vortex{position:absolute;width:min(78vw,78vh,560px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;filter:drop-shadow(0 0 32px #acdfff72);transition:transform .6s,filter .6s}
+.vortex:before,.vortex:after{content:"";position:absolute;inset:4%;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 7%,#ffffffa9 12%,#a8d9ffbb 19%,transparent 27%,#d9c9ffb8 36%,#ffffff99 44%,transparent 53%,#a7e5f0b0 65%,transparent 74%,#d7c5ffb8 86%,transparent 94%);filter:blur(12px);mask:radial-gradient(circle,transparent 0 34%,#000 43% 65%,transparent 76%);animation:spin 13s linear infinite}
+.vortex:after{inset:17%;opacity:.68;animation:spin 19s linear infinite reverse;filter:blur(17px);transform:rotate(30deg)}
+.core{position:absolute;width:39%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 47% 43%,#fff 0 4%,#e9faff 12%,#c4e9ff9c 30%,#c9c9ff4c 52%,transparent 72%);filter:blur(7px);animation:core 3.4s ease-in-out infinite}
+.ring{position:absolute;inset:7%;border-radius:50%;border:1px solid #ffffff9c;box-shadow:0 0 24px #bde7ff65,inset 0 0 20px #ffffff3b;transform:rotateX(63deg) rotate(-18deg);animation:float 6s ease-in-out infinite}
+.ring.r2{inset:17%;transform:rotateX(68deg) rotate(42deg);animation-duration:7.5s;animation-direction:reverse;border-color:#d8ceff9c}
+.ring.r3{inset:27%;transform:rotateX(58deg) rotate(88deg);animation-duration:8.5s;border-color:#c5efff9c}
+.spark{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 15px 5px #c9edff;top:16%;left:70%;animation:spark 4s ease-in-out infinite}
+.spark.s2{width:4px;height:4px;top:72%;left:22%;animation-delay:-1.5s}.spark.s3{width:5px;height:5px;top:31%;left:15%;animation-delay:-2.5s}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes core{50%{transform:scale(1.18);opacity:.7;filter:blur(13px)}}@keyframes float{50%{transform:rotateX(62deg) rotate(12deg) scale(1.05);opacity:.55}}@keyframes spark{50%{transform:translate(12px,-17px) scale(.6);opacity:.45}}
+#app.listening .vortex{transform:scale(1.045);filter:drop-shadow(0 0 48px #8fd7ffb8)}
+#app.listening .vortex:before{animation-duration:8s}
+#app.thinking .vortex{transform:scale(.97);filter:drop-shadow(0 0 42px #c7b5f5a8)}
+#app.thinking .vortex:before{animation-duration:24s;opacity:.7}
+#app.speaking .vortex{transform:scale(1.075);filter:drop-shadow(0 0 58px #91e5ffdb)}
+#app.speaking .core{animation-duration:.72s}
+#app.speaking .ring{animation-duration:2s}
+#app.speaking .vortex:before{animation-duration:5s}
+.statusline{position:absolute;top:calc(env(safe-area-inset-top) + 24px);left:0;right:0;text-align:center;z-index:4;font-size:11px;letter-spacing:.18em;color:#8294b2;text-transform:uppercase;opacity:.9}
+.message{position:absolute;left:20px;right:20px;bottom:calc(env(safe-area-inset-bottom) + 125px);text-align:center;z-index:4;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px}
+#caption{font-size:clamp(14px,3.8vw,18px);font-weight:550;color:#5c7194;text-shadow:0 1px 12px #fff9;max-width:650px;line-height:1.4}
+#hint{font-size:10px;letter-spacing:.12em;color:#91a1bc}
+.actions{position:absolute;z-index:5;bottom:calc(env(safe-area-inset-bottom) + 28px);left:0;right:0;display:flex;justify-content:center;align-items:center;gap:17px}
+.action{border:1px solid #ffffffc9;background:linear-gradient(145deg,#ffffffa6,#e4edfa66);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);color:#61799f;box-shadow:0 10px 28px #849fc52b,inset 0 1px 0 #fff;border-radius:50%;width:58px;height:58px;display:grid;place-items:center;cursor:pointer;transition:transform .2s,box-shadow .2s,background .2s;-webkit-tap-highlight-color:transparent}
+.action:active{transform:scale(.94)}
+.action svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.action.mic{width:70px;height:70px;background:linear-gradient(145deg,#ffffffd9,#c6dcf8a6);box-shadow:0 10px 34px #88b8e65c,0 0 0 7px #ffffff30,inset 0 1px 0 #fff}
+.action.mic.active{background:linear-gradient(145deg,#d9f3ff,#b5d9f8);box-shadow:0 0 0 8px #ffffff45,0 0 38px #83d6ffb8}
+.action.chat{width:54px;height:54px}
+.intro{position:absolute;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(circle at center,#faffff 0,#e6f2ff 45%,#e7e4f8 100%);transition:opacity 1s ease,visibility 1s}
+.intro .intro-vortex{width:min(72vw,72vh,480px);aspect-ratio:1;border-radius:50%;position:relative;display:grid;place-items:center;animation:introAppear 3.3s cubic-bezier(.2,.7,.2,1) both}
+.intro .intro-vortex:before,.intro .intro-vortex:after{content:"";position:absolute;inset:4%;border-radius:50%;border:1px solid #ffffffd9;box-shadow:0 0 35px #a8d9ff8a,inset 0 0 34px #ffffff9c;animation:introSpin 5s linear infinite}
+.intro .intro-vortex:after{inset:15%;border-color:#d7ceffad;animation-duration:8s;animation-direction:reverse}
+.intro .intro-core{width:43%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff 0 6%,#dff7ff 23%,#b6dcff8a 50%,transparent 72%);filter:blur(8px);animation:introPulse 1.6s ease-in-out infinite alternate}
+.intro-wordmark{
+  position:absolute;z-index:2;display:flex;align-items:center;gap:5px;
+  padding:13px 25px 17px 21px;border-radius:30px;
+  color:#fff;font-family:"Arial Rounded MT Bold","Trebuchet MS",ui-rounded,system-ui,sans-serif;
+  font-size:clamp(43px,11vw,70px);font-weight:850;letter-spacing:-.075em;
+  background:linear-gradient(135deg,#ffffff72 0%,#d9efff55 24%,#e7d7ff68 52%,#ffd9ed62 76%,#d6fff66b 100%);
+  border:1.5px solid #ffffffd9;
+  box-shadow:0 18px 48px #8ab9e65c,0 5px 18px #c8a8ef55,
+    inset 0 2px 2px #ffffffed,inset 0 -8px 18px #b7caff38;
+  -webkit-backdrop-filter:blur(24px) saturate(185%);
+  backdrop-filter:blur(24px) saturate(185%);
+  -webkit-text-stroke:.7px #ffffffa8;
+  text-shadow:0 2px 8px #718fc6a6,0 0 20px #b8dfff,0 0 34px #e9bfff9c;
+  opacity:0;transform:translateY(12px) scale(.88);
+  animation:missuReveal 1.1s cubic-bezier(.2,.75,.2,1) .55s forwards;
+}
+.intro-wordmark:before{
+  content:"";position:absolute;inset:2px;border-radius:27px;pointer-events:none;
+  background:linear-gradient(115deg,#ffffff9c,transparent 28%,#ffffff22 55%,#ffffff78);
+  opacity:.8;
+}
+.intro-wordmark:after{
+  content:"";position:absolute;width:13px;height:13px;border-radius:50%;
+  top:9px;right:15px;background:#fff;
+  box-shadow:0 0 12px 5px #fff,0 0 25px 9px #b7e8ff;
+  opacity:.85;
+}
+.intro-wordmark span{
+  position:relative;font-size:.48em;color:#fff;align-self:flex-start;
+  margin-top:.08em;letter-spacing:0;
+  filter:drop-shadow(0 0 8px #ffb9df) drop-shadow(0 0 14px #c9baff);
+}
+.intro-tagline{
+  position:absolute;top:calc(50% + min(36vw,240px));left:16px;right:16px;
+  text-align:center;color:#8b9fbd;font-size:11px;font-weight:600;
+  letter-spacing:.16em;text-transform:lowercase;opacity:0;
+  animation:taglineReveal .8s ease 1.1s forwards;
+}
+@keyframes missuReveal{to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes taglineReveal{to{opacity:.9}}
+.intro.hide{opacity:0;visibility:hidden;pointer-events:none}
+@keyframes introAppear{0%{transform:scale(.35);opacity:0;filter:blur(25px)}55%{opacity:1;filter:blur(0)}100%{transform:scale(1);opacity:1}}
+@keyframes introSpin{to{transform:rotate(360deg) scale(1.04)}}@keyframes introPulse{to{transform:scale(1.25);opacity:.7}}
+.chatview{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 16px);background:linear-gradient(155deg,#edf5ffed,#e9e8f9ed);backdrop-filter:blur(28px);transform:translateY(102%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.chatview.open{transform:translateY(0)}
+.chathead{display:flex;align-items:center;gap:12px;padding:5px 2px 16px;border-bottom:1px solid #ffffffa8}
+.back{border:1px solid #ffffffc9;background:#ffffff80;border-radius:50%;width:42px;height:42px;color:#657b9e;font-size:22px}
+.chathead strong{font-size:14px;letter-spacing:.04em}.chathead small{display:block;color:#8b9bb7;font-size:10px;margin-top:3px}
+.chatbody{flex:1;overflow:auto;padding:18px 2px;display:flex;flex-direction:column;gap:12px}
+.bubble{max-width:85%;padding:12px 15px;border-radius:18px;background:#ffffff9c;border:1px solid #ffffffc9;color:#5d7191;font-size:13px;line-height:1.5;box-shadow:0 5px 18px #8ba4c31a;align-self:flex-start}
+.bubble.user{align-self:flex-end;background:#dceaffad}
+.chatform{display:flex;gap:8px}.chatinput{flex:1;min-width:0;border:1px solid #ffffffd1;border-radius:18px;background:#ffffffb5;padding:13px 15px;color:#526789;font-size:14px;outline:none}.chatsend{border:0;border-radius:17px;padding:0 17px;background:linear-gradient(135deg,#a9c7f2,#c9bce9);color:#fff;font-weight:700}
+@media(max-width:390px){.vortex{width:min(84vw,68vh)}.message{bottom:calc(env(safe-area-inset-bottom) + 112px)}.actions{bottom:calc(env(safe-area-inset-bottom) + 22px)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+.tools{margin-left:auto;display:flex;gap:6px;align-items:center}
+.tools select,.tools button{border:1px solid #ffffffc9;background:#ffffff90;border-radius:14px;color:#61799f;font-size:12px;padding:8px 10px;max-width:110px}
+.tools button.on{background:#c9dcf8}
+.panel{display:none;margin:8px 0;padding:10px;border-radius:16px;background:#ffffff90;border:1px solid #ffffffc9;font-size:12px;max-height:34vh;overflow:auto}
+.panel.show{display:block}
+.mem{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;padding:6px 0;border-bottom:1px solid #ffffff99}
+.mem small{color:#8b9bb7}.mem button{border:0;background:#e8d9f3;border-radius:10px;padding:4px 9px;color:#6b5d8e}
+.panel label{display:block;margin:6px 0 2px;color:#8b9bb7}.panel input,.panel select{width:100%;border:1px solid #ffffffd1;border-radius:10px;padding:7px;background:#ffffffb5;color:#526789}
+.winctl{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:12px;z-index:6;display:none;gap:6px}
+.winctl.show{display:flex}.winctl button{border:1px solid #ffffffc9;background:#ffffff80;border-radius:12px;width:34px;height:30px;color:#61799f;font-size:14px;cursor:pointer}
+body.mini .statusline,body.mini #hint{display:none}body.mini .message{bottom:calc(env(safe-area-inset-bottom) + 100px)}body.mini #caption{font-size:13px}
+body.mini .action{width:46px;height:46px}body.mini .action.mic{width:56px;height:56px}body.mini .actions{bottom:18px}
+</style></head>
+<body>
+<div id="app" class="idle">
+  <div class="scene">
+    <div class="ambient-glow"></div>
+    <div class="vortex"><div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div><div class="core"></div><i class="spark"></i><i class="spark s2"></i><i class="spark s3"></i></div>
+  </div>
+  <div class="winctl" id="winctl"><button data-m="mini" title="Mini popup">◱</button><button data-m="window" title="Window">▭</button><button data-m="full" title="Full screen">⛶</button></div>
+  <div class="statusline" id="status">HERE WITH YOU</div>
+  <div class="message"><div id="caption">I'm here with you.</div><div id="hint">TAP THE MIC WHEN YOU WANT TO TALK</div></div>
+  <div class="actions">
+    <button class="action chat" id="chatOpen" aria-label="Open chat" title="Chat"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 0 1 10.5 7H12"/><path d="M15 3h6v6"/><path d="m21 3-8 8"/></svg></button>
+    <button class="action mic" id="mic" aria-label="Start listening" title="Talk to Missu"><svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg></button>
+  </div>
+  <section class="chatview" id="chatview" aria-label="Chat with Missu">
+    <header class="chathead"><button class="back" id="chatBack" aria-label="Back">‹</button><div><strong>Private chat</strong><small id="sub">Your personal space</small></div>
+      <div class="tools"><select id="speaker" aria-label="Who is speaking"></select><button id="quietBtn" title="Quiet mode (no voice)">🔇</button><button id="memBtn" title="Memories">🧠</button><button id="setBtn" title="Settings">⚙</button></div></header>
+    <div class="panel" id="memPanel"></div><div class="panel" id="setPanel"></div>
+    <div class="chatbody" id="chatbody"><div class="bubble">I'm right here. You can talk to me or type a message. ♡</div></div>
+    <form class="chatform" id="chatform"><input class="chatinput" id="chatinput" placeholder="Message Missu…" autocomplete="off"><button class="chatsend">Send</button></form>
+  </section>
+  <div class="intro" id="intro">
+    <div class="intro-vortex">
+      <div class="intro-core"></div>
+      <div class="intro-wordmark" aria-label="Missu">missu<span>♡</span></div>
+    </div>
+    <div class="intro-tagline">a little space, just for you</div>
+  </div>
+</div>
+<script>
+(()=> {
+ const $=s=>document.querySelector(s);
+ const app=$('#app'),intro=$('#intro'),mic=$('#mic'),status=$('#status'),caption=$('#caption'),hint=$('#hint'),chatview=$('#chatview'),chatbody=$('#chatbody'),spk=$('#speaker');
+ let recognition=null,listening=false,speakerId=localStorage.getItem('missu_speaker')||'unknown',token=null,quiet=localStorage.getItem('missu_quiet')==='1',busy=false,lang=localStorage.getItem('missu_lang')||'hi-IN';
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const api=(p,o={})=>fetch(p,{...o,headers:{'Content-Type':'application/json',...(token?{'X-Token':token}:{})}});
+ const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify({speaker:speakerId,...b})}).then(r=>r.json());
+ function state(s,text){
+   app.classList.remove('idle','listening','thinking','speaking');app.classList.add(s);
+   const L={idle:['HERE WITH YOU','TAP THE MIC WHEN YOU WANT TO TALK'],listening:['LISTENING','I’M LISTENING TO YOU'],thinking:['THINKING','LET ME THINK ABOUT THAT'],speaking:['SPEAKING','TALKING WITH YOU']};
+   status.textContent=L[s][0];hint.textContent=L[s][1];if(text!==undefined)caption.textContent=text;mic.classList.toggle('active',s==='listening');
+ }
+ function bubble(text,who='missu'){const b=document.createElement('div');b.className='bubble'+(who==='user'?' user':'');b.textContent=text;chatbody.appendChild(b);chatbody.scrollTop=chatbody.scrollHeight;return b}
+ function speak(text){
+   if(quiet||!('speechSynthesis' in window)||!text)return;
+   const u=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=1;u.pitch=1.1;
+   u.onstart=()=>state('speaking');u.onend=()=>state('idle',text);speechSynthesis.cancel();speechSynthesis.speak(u);
+ }
+ async function send(text,type){
+   if(busy||!text)return;busy=true;bubble(text,'user');state('thinking','Thinking…');
+   const out=bubble('…');let full='';
+   try{
+     const r=await api('/api/chat',{method:'POST',body:JSON.stringify({speaker:speakerId,text,input_type:type})});
+     const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+     for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+       let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line)continue;
+         const o=JSON.parse(line);if(o.t){full+=o.t;out.textContent=full;chatbody.scrollTop=chatbody.scrollHeight;caption.textContent=full}}}
+   }catch(e){full='Server se connect nahi ho paya.';out.textContent=full}
+   busy=false;state('idle',full||'…');speak(full);
+ }
+ function stopListening(){if(recognition){try{recognition.stop()}catch(e){}}listening=false;mic.classList.remove('active')}
+ function startListening(){
+   if(!SR){state('idle','Voice ke liye Chrome/Edge chahiye. Abhi type karke baat karo.');return}
+   if(listening){stopListening();state('idle',"I'm here with you.");return}
+   speechSynthesis.cancel();
+   recognition=new SR();recognition.lang=lang;recognition.interimResults=true;listening=true;state('listening','Sun rahi hoon…');
+   recognition.onresult=e=>{let f='',t='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i][0].transcript;e.results[i].isFinal?f+=x:t+=x}
+     caption.textContent=f||t||'Sun rahi hoon…';if(f){listening=false;send(f,'voice')}};
+   recognition.onerror=e=>{listening=false;state('idle',e.error==='not-allowed'?'Microphone permission chahiye.':'Sunai nahi diya, dobara try karo.')};
+   recognition.onend=()=>{listening=false;mic.classList.remove('active');if(app.classList.contains('listening'))state('idle',"I'm here with you.")};
+   recognition.start();
+ }
+ mic.onclick=startListening;
+ $('#chatOpen').onclick=()=>{stopListening();chatview.classList.add('open')};
+ $('#chatBack').onclick=()=>chatview.classList.remove('open');
+ $('#chatform').onsubmit=e=>{e.preventDefault();const i=$('#chatinput'),t=i.value.trim();i.value='';send(t,'typed')};
+ // quiet mode
+ function setQuiet(v){quiet=v;localStorage.setItem('missu_quiet',v?'1':'0');$('#quietBtn').classList.toggle('on',v);if(v)speechSynthesis.cancel()}
+ $('#quietBtn').onclick=()=>setQuiet(!quiet);setQuiet(quiet);
+ // speakers
+ async function loadState(){
+   const s=await (await api('/api/state')).json();
+   spk.innerHTML=s.speakers.map(x=>`<option value="${x.id}">${x.role==='owner'?'👑 ':x.role==='guest'?'🙂 ':'❔ '}${x.name.replace(/</g,'')}</option>`).join('')+'<option value="__new">＋ Guest</option>';
+   if(!s.speakers.find(x=>x.id===speakerId))speakerId='unknown';spk.value=speakerId;
+   $('#sub').textContent=s.character?`Character age ${s.character.age}${s.character.birthday_today?' · 🎂 Happy birthday!':''}`:'Your personal space';
+   if(s.character&&s.character.birthday_today&&!sessionStorage.bd){sessionStorage.bd=1;bubble('Aaj mera birthday hai! 🎂 Chhota sa celebration karein?')}
+   return s;
+ }
+ spk.onchange=async()=>{
+   if(spk.value==='__new'){const n=prompt('Guest ka naam?');if(n){const r=await post('/api/guest',{name:n});speakerId=r.id}else speakerId='unknown';await loadState();return}
+   const s=await (await api('/api/state')).json();
+   if(spk.value==='owner'&&s.owner_locked&&!token){const p=prompt('Owner PIN?');const r=await post('/api/unlock',{pin:p});if(r.token)token=r.token;else{alert('Galat PIN');spk.value=speakerId;return}}
+   speakerId=spk.value;localStorage.setItem('missu_speaker',speakerId);bubble('Speaker: '+spk.selectedOptions[0].textContent.trim());
+ };
+ // memories panel
+ $('#memBtn').onclick=async()=>{const p=$('#memPanel');$('#setPanel').classList.remove('show');p.classList.toggle('show');if(!p.classList.contains('show'))return;
+   const r=await (await api('/api/memories?speaker='+speakerId)).json();
+   p.innerHTML=(r.memories.length?r.memories.map(m=>`<div class="mem"><div>${m.content.replace(/</g,'&lt;')}<br><small>${m.scope}</small></div><button data-id="${m.id}">Delete</button></div>`).join(''):'Koi memory nahi. Bolo: “yaad rakho: …”')
+   p.querySelectorAll('button').forEach(b=>b.onclick=async()=>{await post('/api/delete_memory',{id:+b.dataset.id});$('#memBtn').click();$('#memBtn').click()})};
+ // settings panel (owner only)
+ $('#setBtn').onclick=async()=>{const p=$('#setPanel');$('#memPanel').classList.remove('show');p.classList.toggle('show');if(!p.classList.contains('show'))return;
+   const s=await (await api('/api/state')).json();
+   p.innerHTML=`<label>Voice language</label><select id="lg"><option value="hi-IN">Hindi / Hinglish</option><option value="en-IN">English (India)</option></select>
+   <label>Personality</label><select id="pm"><option value="missu">Missu (roleplay)</option><option value="neutral">Neutral assistant</option></select>
+   <label>Birthday (MM-DD) · start age · start year (owner)</label><input id="bd" placeholder="03-10" value="${s.birthday||''}"><input id="sa" placeholder="start age" value="0"><input id="sy" placeholder="start year" value="${new Date().getFullYear()}">
+   <label>Owner name / PIN (optional)</label><input id="on" placeholder="name"><input id="op" placeholder="new PIN" type="password"><button id="sv" style="margin-top:8px;width:100%">Save</button>`;
+   $('#lg').value=lang;$('#pm').value=s.persona_mode;
+   $('#sv').onclick=async()=>{lang=$('#lg').value;localStorage.setItem('missu_lang',lang);
+     const b={persona_mode:$('#pm').value};if($('#bd').value){b.birthday=$('#bd').value;b.start_age=$('#sa').value;b.start_year=$('#sy').value}
+     if($('#on').value)b.owner_name=$('#on').value;if($('#op').value)b.owner_pin=$('#op').value;
+     const r=await post('/api/settings',b);alert(r.ok?'Saved':'Sirf owner settings badal sakta hai');loadState()}};
+ function setMode(m){document.body.classList.toggle('mini',m==='mini');if(m==='mini')intro.classList.add('hide')}
+ window.addEventListener('pywebviewready',()=>{$('#winctl').classList.add('show');
+   $('#winctl').onclick=async e=>{const m=e.target.dataset&&e.target.dataset.m;if(m){await pywebview.api.set_mode(m);setMode(m)}};
+   pywebview.api.get_mode().then(setMode)});
+ fetch('/api/state').then(r=>r.json()).then(s=>{if(!s.installed)location.replace('/setup.html')});
+ loadState();
+ window.addEventListener('load',()=>setTimeout(()=>intro.classList.add('hide'),3400));
+})();
+</script></body></html>

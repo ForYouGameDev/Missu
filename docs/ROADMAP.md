@@ -1,0 +1,1 @@
+See MISSU_AI_Master_Blueprint.pdf section 14. Done: P1 (minimal Missu), P2 core (timeline, speakers, scoped memory), P5 basic (birthday, neutral mode). Next: benchmark on PC -> summaries -> Voice v1 -> Reading v1 -> Vision V0/V1.

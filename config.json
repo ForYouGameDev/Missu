@@ -1,0 +1,12 @@
+{
+  "host": "127.0.0.1",
+  "port": 8080,
+  "llama_url": "http://127.0.0.1:8081",
+  "model_file": "models/qwen2.5-0.5b-instruct-q5_k_m.gguf",
+  "ctx_size": 2048,
+  "threads": 4,
+  "max_reply_tokens": 200,
+  "history_chars": 2400,
+  "memory_top_k": 4,
+  "db_path": "data/missu.db"
+}
