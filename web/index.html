@@ -117,6 +117,10 @@ body:before{content:"";position:fixed;inset:-30%;pointer-events:none;background:
 .winctl.show{display:flex}.winctl button{border:1px solid #ffffffc9;background:#ffffff80;border-radius:12px;width:34px;height:30px;color:#61799f;font-size:14px;cursor:pointer}
 body.mini .statusline,body.mini #hint{display:none}body.mini .message{bottom:calc(env(safe-area-inset-bottom) + 100px)}body.mini #caption{font-size:13px}
 body.mini .action{width:46px;height:46px}body.mini .action.mic{width:56px;height:56px}body.mini .actions{bottom:18px}
+.memchip{position:absolute;top:calc(env(safe-area-inset-top) + 44px);left:0;right:0;text-align:center;z-index:4;font-size:10px;letter-spacing:.1em;color:#8fa0bb;cursor:pointer}
+.closing{position:absolute;inset:0;z-index:30;display:none;place-items:center;text-align:center;background:radial-gradient(circle at center,#faffff 0,#e6f2ff 45%,#e7e4f8 100%);padding:24px}
+.closing.show{display:grid}.closing h2{margin:0 0 6px;font-size:22px;color:#6e88b8}.closing p{margin:4px 0;font-size:13px;color:#8496b5}
+.closing .big{font-size:44px;font-weight:800;color:#61799f;letter-spacing:-.04em;margin:14px 0 2px}.closing .proof{font-size:12px;color:#4f8f6e;min-height:34px}
 </style></head>
 <body>
 <div id="app" class="idle">
@@ -126,6 +130,7 @@ body.mini .action{width:46px;height:46px}body.mini .action.mic{width:56px;height
   </div>
   <div class="winctl" id="winctl"><button data-m="mini" title="Mini popup">◱</button><button data-m="window" title="Window">▭</button><button data-m="full" title="Full screen">⛶</button></div>
   <div class="statusline" id="status">HERE WITH YOU</div>
+  <div class="memchip" id="memchip" title="Live AI RAM — click for details"></div>
   <div class="message"><div id="caption">I'm here with you.</div><div id="hint">TAP THE MIC WHEN YOU WANT TO TALK</div></div>
   <div class="actions">
     <button class="action chat" id="chatOpen" aria-label="Open chat" title="Chat"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 0 1 10.5 7H12"/><path d="M15 3h6v6"/><path d="m21 3-8 8"/></svg></button>
@@ -138,6 +143,8 @@ body.mini .action{width:46px;height:46px}body.mini .action.mic{width:56px;height
     <div class="chatbody" id="chatbody"><div class="bubble">I'm right here. You can talk to me or type a message. ♡</div></div>
     <form class="chatform" id="chatform"><input class="chatinput" id="chatinput" placeholder="Message Missu…" autocomplete="off"><button class="chatsend">Send</button></form>
   </section>
+  <div class="closing" id="closing"><div><h2>Missu so rahi hai… ♡</h2><p id="cl_state">Model RAM se hata raha hoon</p>
+    <div class="big"><span id="cl_mb">0</span> MB</div><p>Missu AI model RAM</p><div class="proof" id="cl_proof"></div></div></div>
   <div class="intro" id="intro">
     <div class="intro-vortex">
       <div class="intro-core"></div>
@@ -146,10 +153,12 @@ body.mini .action{width:46px;height:46px}body.mini .action.mic{width:56px;height
     <div class="intro-tagline">a little space, just for you</div>
   </div>
 </div>
+<script src="/voice.js"></script>
 <script>
 (()=> {
  const $=s=>document.querySelector(s);
  const app=$('#app'),intro=$('#intro'),mic=$('#mic'),status=$('#status'),caption=$('#caption'),hint=$('#hint'),chatview=$('#chatview'),chatbody=$('#chatbody'),spk=$('#speaker');
+ const V=MissuVoice;function scriptHint(){const i=V.info();return (i&&i.tts_ready&&V.piperOn()&&lang.startsWith('hi')&&V.P.roman)?'devanagari':(V.piperOn()?'voice':undefined)}
  let recognition=null,listening=false,speakerId=localStorage.getItem('missu_speaker')||'unknown',token=null,quiet=localStorage.getItem('missu_quiet')==='1',busy=false,lang=localStorage.getItem('missu_lang')||'hi-IN';
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  const api=(p,o={})=>fetch(p,{...o,headers:{'Content-Type':'application/json',...(token?{'X-Token':token}:{})}});
@@ -161,15 +170,14 @@ body.mini .action{width:46px;height:46px}body.mini .action.mic{width:56px;height
  }
  function bubble(text,who='missu'){const b=document.createElement('div');b.className='bubble'+(who==='user'?' user':'');b.textContent=text;chatbody.appendChild(b);chatbody.scrollTop=chatbody.scrollHeight;return b}
  function speak(text){
-   if(quiet||!('speechSynthesis' in window)||!text)return;
-   const u=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=1;u.pitch=1.1;
-   u.onstart=()=>state('speaking');u.onend=()=>state('idle',text);speechSynthesis.cancel();speechSynthesis.speak(u);
+   if(quiet||!text)return;
+   MissuVoice.speak(text,{onstart:()=>state('speaking'),onend:()=>state('idle',text)});
  }
  async function send(text,type){
    if(busy||!text)return;busy=true;bubble(text,'user');state('thinking','Thinking…');
    const out=bubble('…');let full='';
    try{
-     const r=await api('/api/chat',{method:'POST',body:JSON.stringify({speaker:speakerId,text,input_type:type})});
+     const r=await api('/api/chat',{method:'POST',body:JSON.stringify({speaker:speakerId,text,input_type:type,script:scriptHint()})});
      const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
      for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
        let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line)continue;
@@ -177,11 +185,24 @@ body.mini .action{width:46px;height:46px}body.mini .action.mic{width:56px;height
    }catch(e){full='Server se connect nahi ho paya.';out.textContent=full}
    busy=false;state('idle',full||'…');speak(full);
  }
- function stopListening(){if(recognition){try{recognition.stop()}catch(e){}}listening=false;mic.classList.remove('active')}
+ let rec=null;
+ function stopListening(){if(rec){rec.stop();rec=null}if(recognition){try{recognition.stop()}catch(e){}}listening=false;mic.classList.remove('active')}
+ async function startWhisper(){
+   if(listening){stopListening();return}
+   V.stop();listening=true;state('listening','Sun rahi hoon…');
+   try{rec=V.record({onLevel:l=>{if(l>0.03)caption.textContent='Sun rahi hoon…'}});const blob=await rec.done;rec=null;listening=false;
+     if(!blob){state('idle',"Kuch sunai nahi diya. Dobara try karo.");return}
+     state('thinking','Samajh rahi hoon…');const text=await V.transcribe(blob);
+     if(text)send(text,'voice');else state('idle','Samajh nahi aaya, dobara bolo.');
+   }catch(e){rec=null;listening=false;
+     if(e.fallback&&SR){state('idle','Offline STT nahi chali — browser voice se try karo.');V.P.set('stt','browser')}
+     else state('idle',e.name==='NotAllowedError'?'Microphone permission chahiye.':'Mic error: '+e.message)}
+ }
  function startListening(){
-   if(!SR){state('idle','Voice ke liye Chrome/Edge chahiye. Abhi type karke baat karo.');return}
+   if(V.whisperOn())return startWhisper();
+   if(!SR){state('idle','Voice ke liye Speech engine install karo (Settings → Voice) ya Chrome/Edge use karo. Abhi type karke baat karo.');return}
    if(listening){stopListening();state('idle',"I'm here with you.");return}
-   speechSynthesis.cancel();
+   V.stop();
    recognition=new SR();recognition.lang=lang;recognition.interimResults=true;listening=true;state('listening','Sun rahi hoon…');
    recognition.onresult=e=>{let f='',t='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i][0].transcript;e.results[i].isFinal?f+=x:t+=x}
      caption.textContent=f||t||'Sun rahi hoon…';if(f){listening=false;send(f,'voice')}};
@@ -194,7 +215,7 @@ body.mini .action{width:46px;height:46px}body.mini .action.mic{width:56px;height
  $('#chatBack').onclick=()=>chatview.classList.remove('open');
  $('#chatform').onsubmit=e=>{e.preventDefault();const i=$('#chatinput'),t=i.value.trim();i.value='';send(t,'typed')};
  // quiet mode
- function setQuiet(v){quiet=v;localStorage.setItem('missu_quiet',v?'1':'0');$('#quietBtn').classList.toggle('on',v);if(v)speechSynthesis.cancel()}
+ function setQuiet(v){quiet=v;localStorage.setItem('missu_quiet',v?'1':'0');$('#quietBtn').classList.toggle('on',v);if(v)V.stop()}
  $('#quietBtn').onclick=()=>setQuiet(!quiet);setQuiet(quiet);
  // speakers
  async function loadState(){
@@ -222,7 +243,7 @@ body.mini .action{width:46px;height:46px}body.mini .action.mic{width:56px;height
    p.innerHTML=`<label>Voice language</label><select id="lg"><option value="hi-IN">Hindi / Hinglish</option><option value="en-IN">English (India)</option></select>
    <label>Personality</label><select id="pm"><option value="missu">Missu (roleplay)</option><option value="neutral">Neutral assistant</option></select>
    <label>Birthday (MM-DD) · start age · start year (owner)</label><input id="bd" placeholder="03-10" value="${s.birthday||''}"><input id="sa" placeholder="start age" value="0"><input id="sy" placeholder="start year" value="${new Date().getFullYear()}">
-   <label>Owner name / PIN (optional)</label><input id="on" placeholder="name"><input id="op" placeholder="new PIN" type="password"><button id="sv" style="margin-top:8px;width:100%">Save</button><button onclick="location.href='/hardware.html'" style="margin-top:8px;width:100%;border:1px solid #ffffffc9;background:#ffffff90;border-radius:12px;padding:8px;color:#61799f">Hardware / RAM / GPU</button>`;
+   <label>Owner name / PIN (optional)</label><input id="on" placeholder="name"><input id="op" placeholder="new PIN" type="password"><button id="sv" style="margin-top:8px;width:100%">Save</button><button onclick="location.href='/voice.html'" style="margin-top:8px;width:100%;border:1px solid #ffffffc9;background:#ffffff90;border-radius:12px;padding:8px;color:#61799f">🎙 Voice / Speech recognition</button><button onclick="location.href='/hardware.html'" style="margin-top:8px;width:100%;border:1px solid #ffffffc9;background:#ffffff90;border-radius:12px;padding:8px;color:#61799f">Hardware / RAM / GPU</button>`;
    $('#lg').value=lang;$('#pm').value=s.persona_mode;
    $('#sv').onclick=async()=>{lang=$('#lg').value;localStorage.setItem('missu_lang',lang);
      const b={persona_mode:$('#pm').value};if($('#bd').value){b.birthday=$('#bd').value;b.start_age=$('#sa').value;b.start_year=$('#sy').value}
@@ -233,6 +254,18 @@ body.mini .action{width:46px;height:46px}body.mini .action.mic{width:56px;height
    $('#winctl').onclick=async e=>{const m=e.target.dataset&&e.target.dataset.m;if(m){await pywebview.api.set_mode(m);setMode(m)}};
    pywebview.api.get_mode().then(setMode)});
  fetch('/api/state').then(r=>r.json()).then(s=>{if(!s.installed)location.replace('/setup.html')});
+ V.refresh();setInterval(V.refresh,15000);
+ // live AI RAM chip
+ const gbs=mb=>(mb/1024).toFixed(1);
+ async function memTick(){try{const m=await (await fetch('/api/mem')).json(),l=m.llama;
+   $('#memchip').textContent=l.state==='ready'?`AI RAM ${gbs(l.rss_mb)} GB · ${l.label}`:l.state==='loading'?'MODEL LOAD HO RAHA HAI…':l.state==='unloading'?'MODEL UNLOAD HO RAHA HAI…':'MODEL UNLOADED · AI RAM 0'}catch(e){}setTimeout(memTick,2500)}
+ memTick();$('#memchip').onclick=()=>location.href='/hardware.html';
+ // close screen: app calls this BEFORE the window closes; shows the model leaving RAM
+ window.missuClosing=()=>{V.stop();stopListening();$('#closing').classList.add('show');
+   (async function poll(){try{const m=await (await fetch('/api/mem')).json(),l=m.llama,u=m.last_unload;
+     $('#cl_mb').textContent=l.rss_mb;$('#cl_state').textContent=l.state==='unloading'?'Model RAM se hata raha hoon…':l.state==='unloaded'?'Model unload ho gaya ✔':'Band ho rahi hoon…';
+     if(u&&u.done&&u.reason==='close'){$('#cl_mb').textContent=u.rss_after_mb;$('#cl_proof').textContent=u.was_running?`Model RAM ${u.rss_before_mb} MB → ${u.rss_after_mb} MB · process band ${u.process_gone?'✔':'✘'} · port band ${u.port_closed?'✔':'✘'} · ${u.freed_mb} MB free hua`:'Model pehle se unloaded tha.';return}
+   }catch(e){return}setTimeout(poll,150)})()};
  (function warm(){fetch('/api/state').then(r=>r.json()).then(s=>{if(s.installed&&!s.model_ready){caption.textContent='Missu jag rahi hai…';setTimeout(warm,1500)}else if(s.model_ready&&caption.textContent==='Missu jag rahi hai…'){caption.textContent="I'm here with you."}}).catch(()=>{})})();
  loadState();
  window.addEventListener('load',()=>setTimeout(()=>intro.classList.add('hide'),3400));

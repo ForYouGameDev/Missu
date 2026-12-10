@@ -25,6 +25,6 @@ async function tick(){
   setTimeout(tick,800)}
 $('#retry').onclick=start;$('#go').onclick=start;
 fetch('/api/hardware').then(r=>r.json()).then(D=>{const h=D.hw;$('#mach').textContent=`${(h.ram_total_mb/1024).toFixed(0)} GB RAM · ${h.windows.name} · ${h.cpu.name}`;
- $('#model').innerHTML=Object.entries(D.models).map(([k,m])=>`<option value="${k}">${m.label}${k===h.rec.model?' ★':''}</option>`).join('');$('#model').value=h.rec.model;$('#gpu').value=h.rec.gpu}).catch(()=>{});
+ $('#model').innerHTML=Object.entries(D.models).map(([k,m])=>`<option value="${k}">${({ok:'✅',tight:'⚠',no:'❌'})[(h.fit[k]||{}).level]||''} ${m.label}${k===h.rec.model?' ★':''}</option>`).join('');$('#model').value=h.rec.model;$('#gpu').value=h.rec.gpu}).catch(()=>{});
 tick();
 </script></body></html>

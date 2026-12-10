@@ -10,5 +10,6 @@
   "auto_tune": true,
   "history_chars": 2400,
   "memory_top_k": 4,
-  "db_path": "data/missu.db"
+  "db_path": "data/missu.db",
+  "stt_port": 8082
 }

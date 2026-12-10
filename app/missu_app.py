@@ -40,11 +40,13 @@ class Api:
             print("mode error", e)
         return self.mode
 
+CLOSE = {"started": False, "done": False}
+
 def main():
     mini = "--mini" in sys.argv
     if not port_open():
         srv = ms.make_server(); threading.Thread(target=srv.serve_forever, daemon=True).start()
-    import atexit; atexit.register(ms.SETUP.stop_llama)
+    import atexit; atexit.register(ms.shutdown_models, "atexit")     # last-resort safety net (Job Object also kills children on crash)
     threading.Thread(target=ms.SETUP.start_llama, daemon=True).start()   # Missu start = model load (no-op until installed)
     try:
         import webview
@@ -54,13 +56,35 @@ def main():
         api.w, api.mode = w, "mini" if mini else "window"
         if mini:
             sw, sh = screen(); w.initial_x, w.initial_y = sw - MINI[0] - 14, sh - MINI[1] - 60
+
+        def on_closing():
+            """Close = (1) show 'unloading' screen, (2) unload voice + LLM and verify RAM is free, (3) THEN close the window."""
+            if CLOSE["done"]: return True
+            if CLOSE["started"]: return False                     # already unloading: ignore repeated clicks
+            CLOSE["started"] = True
+            def run():
+                rep = {}
+                try:
+                    try: w.evaluate_js("window.missuClosing && window.missuClosing()")
+                    except Exception: pass
+                    rep = ms.shutdown_models("close")
+                    if rep.get("was_running"): time.sleep(1.8)       # let the user SEE the memory drop
+                except Exception as e:
+                    print("close error", e)
+                finally:
+                    CLOSE["done"] = True
+                    try: w.destroy()
+                    except Exception: pass
+            threading.Thread(target=run, daemon=True).start()
+            return False                                          # cancel this close; run() closes the window when unload is verified
+        w.events.closing += on_closing
         webview.start()
     except Exception as e:     # no WebView2 -> fall back to default browser
         print("webview unavailable:", e); webbrowser.open(URL)
         try:
             while True: time.sleep(3600)
         except KeyboardInterrupt: pass
-    ms.SETUP.stop_llama()      # Missu close = model unload (RAM free)
+    ms.shutdown_models("exit")      # Missu close = model unload (RAM free) — no-op if already done
 
 if __name__ == "__main__":
     main()

@@ -2,38 +2,90 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,system-ui,"Segoe UI",sans-serif;color:#526789}
 body{background:linear-gradient(145deg,#dceafa,#e9e9fb 52%,#d7e8f8);padding:18px;display:grid;place-items:start center}
-.card{width:min(94vw,520px);padding:22px;border-radius:26px;background:#ffffff70;border:1px solid #ffffffd0;backdrop-filter:blur(24px);box-shadow:0 18px 48px #8ab9e65c}
+.card{width:min(94vw,560px);padding:22px;border-radius:26px;background:#ffffff70;border:1px solid #ffffffd0;backdrop-filter:blur(24px);box-shadow:0 18px 48px #8ab9e65c;margin-bottom:16px}
 h1{margin:0 0 10px;font-size:22px;color:#6e88b8}h3{margin:16px 0 6px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#8496b5}
 .row{font-size:13px;padding:5px 0;border-bottom:1px solid #ffffff99;display:flex;justify-content:space-between;gap:10px}.row b{color:#61799f;text-align:right}
 select{width:100%;padding:10px;border-radius:12px;border:1px solid #ffffffd1;background:#ffffffb5;color:#526789;font-size:13px}
-.hint{font-size:11px;color:#8b9bb7;margin:4px 0}.warn{color:#b0577a}
-button{margin-top:16px;width:100%;border:0;border-radius:16px;padding:12px;background:linear-gradient(135deg,#a9c7f2,#c9bce9);color:#fff;font-weight:700;cursor:pointer}
-a{color:#7f98c8;font-size:13px;text-decoration:none}
-</style></head><body><div class="card">
-<a href="/">‹ Back</a><h1>Hardware &amp; Performance</h1><div id="info">Detect ho raha hai…</div>
-<h3>Performance profile</h3><select id="profile"><option value="auto">Auto (mere PC ke hisaab se)</option><option value="low">Low — 4 GB RAM</option><option value="balanced">Balanced — 8 GB RAM</option><option value="high">High — 16 GB RAM</option></select>
+.hint{font-size:11px;color:#8b9bb7;margin:4px 0}.warn{color:#b0577a}.ok{color:#4f8f6e}
+button{margin-top:12px;width:100%;border:0;border-radius:16px;padding:12px;background:linear-gradient(135deg,#a9c7f2,#c9bce9);color:#fff;font-weight:700;cursor:pointer}
+button.alt{background:#ffffffb5;color:#61799f;border:1px solid #ffffffd1}button:disabled{opacity:.5;cursor:default}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}a{color:#7f98c8;font-size:13px;text-decoration:none}
+.meter{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}.big{padding:12px;border-radius:16px;background:#ffffff90;border:1px solid #ffffffc9;text-align:center}
+.big b{display:block;font-size:26px;color:#61799f;letter-spacing:-.03em}.big small{font-size:11px;color:#8b9bb7}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;background:#dbe7f7;color:#61799f}
+.pill.ready{background:#d6f0e2;color:#3f8460}.pill.loading,.pill.unloading{background:#f7ebc9;color:#9a7a1d}.pill.unloaded{background:#e9e4f3;color:#7a6aa0}
+canvas{width:100%;height:90px;border-radius:14px;background:#ffffff80;margin-top:8px}
+.proof{font-size:12px;line-height:1.7;margin-top:8px;padding:10px 12px;border-radius:14px;background:#ffffff90}
+.proof span{font-weight:700}
+</style></head><body><div style="width:min(94vw,560px)">
+<div class="card">
+<a href="/">‹ Back</a><h1>Live memory · model load / unload</h1>
+<div style="display:flex;justify-content:space-between;align-items:center"><span id="mname" style="font-size:13px"></span><span class="pill" id="mstate">…</span></div>
+<div class="meter"><div class="big"><b id="rss">0</b><small>Missu AI model RAM (MB)</small></div><div class="big"><b id="free">0</b><small>PC free RAM (MB)</small></div></div>
+<div class="hint" id="sub"></div>
+<canvas id="cv" width="520" height="90"></canvas><div class="hint">Neela = model RAM · Gulabi = PC free RAM (last ~1 min). Unload dabao to dekho model RAM giri.</div>
+<div class="two"><button id="unload" class="alt">⏏ Model unload karo</button><button id="load">⚡ Model load karo</button></div>
+<div class="proof" id="proof" style="display:none"></div>
+</div>
+<div class="card">
+<h1>Hardware &amp; Performance</h1><div id="info">Detect ho raha hai…</div>
+<h3>AI model (Qwen) — RAM ke hisaab se</h3><select id="model"></select><div class="hint" id="mhint"></div>
+<h3>RAM profile</h3><select id="profile"><option value="auto">Auto (mere PC ke hisaab se)</option><option value="tiny">Tiny — 2 GB RAM</option><option value="low">Low — 4 GB RAM</option><option value="balanced">Balanced — 8 GB RAM</option><option value="high">High — 16 GB RAM</option><option value="max">Max — 32 GB RAM</option></select>
 <div class="hint">Profile sirf upar ki limit hai; Missu hamesha abhi ki free RAM bhi dekhti hai, isliye PC hang nahi hoga.</div>
-<h3>AI model</h3><select id="model"></select><div class="hint" id="mhint"></div>
+<h3>Missu ke liye RAM limit</h3><select id="ramcap"></select><div class="hint">Model + context is limit se bahar nahi jayega (Auto = free RAM ka aadha).</div>
+<h3>Idle par model unload</h3><select id="idle"></select><div class="hint">Chalte hue bhi: kuch der baat na ho to model RAM se hata diya jata hai; agle message par apne aap wapas load hota hai (10–30 sec).</div>
 <h3>GPU (optional)</h3><select id="gpu"><option value="off">Off — sirf CPU (safe)</option><option value="auto">Auto — sirf NVIDIA/AMD GPU mile to</option><option value="on">On — hamesha try karo (Vulkan)</option></select>
 <div class="hint" id="ghint"></div><div class="hint" id="tuned"></div>
-<button id="apply">Apply</button><div class="hint" id="out"></div></div>
+<button id="apply">Apply</button><div class="hint" id="out"></div>
+<p style="margin-top:14px"><a href="/voice.html">🎙 Voice &amp; speech recognition (female anime voice) →</a></p></div></div>
 <script>
-const $=s=>document.querySelector(s);let D;
+const $=s=>document.querySelector(s);let D,hist=[];
+const gb=mb=>(mb/1024).toFixed(1);
+const FIT={ok:['✅','8 GB me aaram se'],tight:['⚠','RAM tight / slow'],no:['❌','RAM kam padegi']};
 async function load(){
   D=await (await fetch('/api/hardware?refresh=1')).json();const h=D.hw,w=h.windows;
-  $('#info').innerHTML=[['RAM',`${(h.ram_total_mb/1024).toFixed(1)} GB (free ${(h.ram_free_mb/1024).toFixed(1)} GB)`],['CPU',`${h.cpu.name} · ${h.cpu.cores} cores · AVX2: ${h.cpu.avx2===null?'?':h.cpu.avx2?'haan':'nahi (slow)'}`],
+  $('#info').innerHTML=[['RAM',`${gb(h.ram_total_mb)} GB (free ${gb(h.ram_free_mb)} GB)`],['CPU',`${h.cpu.name} · ${h.cpu.cores} cores · AVX2: ${h.cpu.avx2===null?'?':h.cpu.avx2?'haan':'nahi (slow)'}`],
    ['GPU',h.gpus.length?h.gpus.map(g=>g.name+(g.kind==='discrete'?' (dedicated)':' (integrated)')).join(', '):'detect nahi hua'],['Windows',`${w.name} (build ${w.build}, ${w.arch})`]]
    .map(r=>`<div class="row"><span>${r[0]}</span><b>${r[1].replace(/</g,'')}</b></div>`).join('')+(w.warn?`<div class="hint warn">${w.warn}</div>`:'');
   $('#profile').value=D.prefs.profile;$('#gpu').value=D.prefs.gpu;
-  $('#model').innerHTML=Object.entries(D.models).map(([k,m])=>`<option value="${k}">${m.label}${k===h.rec.model?' ★ recommended':''}</option>`).join('');$('#model').value=D.prefs.model;
-  $('#mhint').textContent=`Tumhare PC ke liye recommended: profile ${h.rec.profile}, model ${h.rec.model}.`;
+  $('#model').innerHTML=Object.entries(D.models).map(([k,m])=>{const f=h.fit[k]||{level:'ok',need_mb:0};return `<option value="${k}">${FIT[f.level][0]} ${m.label} · ~${gb(f.need_mb)} GB RAM${k===h.rec.model?' ★ recommended':''}</option>`}).join('');
+  $('#model').value=D.prefs.model;
+  $('#ramcap').innerHTML=D.ram_caps.map(v=>`<option value="${v}">${v?gb(v)+' GB tak':'Auto'}</option>`).join('');$('#ramcap').value=D.prefs.ram_cap||0;
+  $('#idle').innerHTML=D.idle_choices.map(v=>`<option value="${v}">${v===-1?'Config ke hisaab se (default)':v===0?'Kabhi nahi (sirf band hone par)':(v/60)+' min baad'}</option>`).join('');$('#idle').value=D.prefs.idle_unload;
+  modelHint();
   $('#ghint').textContent=h.discrete_gpu?'Dedicated GPU mila — Auto/On se tez ho sakta hai (Vulkan engine ~50 MB extra download).':'Dedicated GPU nahi mila. Integrated GPU (Intel HD) par aksar CPU se tez nahi hota — Off rakhna behtar hai.';
-  $('#tuned').textContent=D.tuned.ctx?`Abhi chal raha: context ${D.tuned.ctx}, threads ${D.tuned.threads}, batch ${D.tuned.batch}, GPU ${D.gpu_active?'ON':'OFF'}${D.gpu_failed?' (GPU fail hua, CPU use ho raha)':''}`:'';
+  $('#tuned').textContent=D.tuned.ctx?`Abhi chal raha: context ${D.tuned.ctx}, threads ${D.tuned.threads}, batch ${D.tuned.batch}, GPU ${D.gpu_active?'ON':'OFF'}${D.gpu_failed?' (GPU fail hua, CPU use ho raha)':''}${D.tuned.note&&D.tuned.note!=='ok'?' · '+D.tuned.note:''}`:'';
 }
+function modelHint(){const h=D.hw,k=$('#model').value,f=h.fit[k],m=D.models[k];
+  let t=`${FIT[f.level][0]} ${FIT[f.level][1]} — lagbhag ${gb(f.need_mb)} GB RAM chahiye (tumhare PC me ${gb(h.ram_total_mb)} GB).`;
+  if(m.params>=3&&h.slow_cpu)t+=' Is CPU (Pentium/Celeron) par yeh bahut dheema chalega.';
+  if(m.params>=9)t+=' 9B: 16 GB+ RAM par hi aaram se; 8 GB par sirf experiment (swap se PC slow).';
+  $('#mhint').textContent=t+` Recommended: ${D.models[h.rec.model].label.split(' — ')[0]}.`;$('#mhint').className='hint '+(f.level==='no'?'warn':'')}
+$('#model').onchange=modelHint;
 $('#apply').onclick=async()=>{
-  const r=await (await fetch('/api/hardware',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:$('#profile').value,gpu:$('#gpu').value,model:$('#model').value})})).json();
+  if(D.hw.fit[$('#model').value].level==='no'&&!confirm('Yeh model tumhari RAM ke liye bada hai — PC hang/slow ho sakta hai. Phir bhi apply karein?'))return;
+  const r=await (await fetch('/api/hardware',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:$('#profile').value,gpu:$('#gpu').value,model:$('#model').value,ram_cap:+$('#ramcap').value,idle_unload:+$('#idle').value})})).json();
   if(r.error){$('#out').textContent='Sirf owner badal sakta hai (pehle chat me Owner chuno).';return}
   if(r.missing&&r.missing.length){await fetch('/api/setup/start',{method:'POST',body:'{}'});location.href='/setup.html';return}
   $('#out').textContent='Apply ho gaya — model naye settings ke saath reload ho raha hai.';setTimeout(load,4000)};
-load();
+// ---- live memory
+const post=(p,b={})=>fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
+async function tick(){
+  try{const m=await (await fetch('/api/mem')).json();const l=m.llama;
+    $('#rss').textContent=l.rss_mb;$('#free').textContent=m.ram_avail_mb;$('#mname').textContent=l.label+(l.external?' (bahar se chalaya gaya)':'');
+    const st=$('#mstate');st.textContent={ready:'● loaded',loading:'◌ loading…',unloading:'◌ unloading…',unloaded:'○ unloaded (RAM free)'}[l.state];st.className='pill '+l.state;
+    $('#sub').textContent=`Missu app (Python) khud: ${m.app_rss_mb} MB · Speech engine: ${m.stt.state==='unloaded'?'unloaded':m.stt.rss_mb+' MB'} · PC total ${gb(m.ram_total_mb)} GB`;
+    $('#unload').disabled=l.state==='unloading'||l.state==='unloaded';$('#load').disabled=l.state==='ready'||l.state==='loading'||l.state==='unloading';
+    hist.push([l.rss_mb,m.ram_avail_mb]);if(hist.length>90)hist.shift();draw(m.ram_total_mb);
+    const u=m.last_unload;if(u){const p=$('#proof');p.style.display='block';
+      p.innerHTML=u.done?`<span class="ok">Last unload (${u.reason}) ✔</span><br>Model RAM: <span>${u.rss_before_mb} MB → ${u.rss_after_mb} MB</span> · PC free RAM: <span>${u.free_before_mb} → ${u.free_after_mb} MB (+${u.freed_mb} MB)</span><br>Process band: <span>${u.process_gone?'haan ✔':'NAHI ✘'}</span> · Port band: <span>${u.port_closed?'haan ✔':'NAHI ✘'}</span> · ${u.ms} ms`
+        :`Unload chal raha hai… (${u.stage}) model RAM ${u.rss_before_mb} MB`}
+  }catch(e){}
+  setTimeout(tick,700)}
+function draw(total){const c=$('#cv'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+  const line=(i,col,max)=>{x.beginPath();x.strokeStyle=col;x.lineWidth=2.4;hist.forEach((v,j)=>{const X=j/89*c.width,Y=c.height-6-(v[i]/max)*(c.height-12);j?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke()};
+  const maxm=Math.max(512,...hist.map(v=>v[0]))*1.15;line(0,'#7ea8e6',maxm);line(1,'#e0a3c8',total)}
+$('#unload').onclick=async()=>{$('#unload').disabled=true;await post('/api/unload')};
+$('#load').onclick=async()=>{$('#load').disabled=true;await post('/api/load')};
+load();tick();
 </script></body></html>

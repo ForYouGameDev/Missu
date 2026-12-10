@@ -6,7 +6,7 @@ from urllib.parse import urlparse, parse_qs
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from db import Store
-import persona, components
+import persona, components, voice
 
 HOME = os.environ.get("MISSU_HOME", ROOT)            # user data/models/bin live here (installed app: %LOCALAPPDATA%\MissuAI)
 WEB = os.environ.get("MISSU_WEB", os.path.join(ROOT, "web"))
@@ -15,6 +15,7 @@ CFG = json.load(open(_cfg if os.path.exists(_cfg) else os.path.join(ROOT, "confi
 os.makedirs(os.path.join(HOME, os.path.dirname(CFG["db_path"])), exist_ok=True)
 STORE = Store(os.path.join(HOME, CFG["db_path"]))
 SETUP = components.Setup(HOME, CFG)
+VOICE = voice.Voice(HOME, CFG)
 INFER_LOCK = threading.Lock()          # one inference at a time (8 GB RAM)
 TOKENS = {}                            # owner-unlock tokens (memory only)
 REMEMBER = re.compile(r"^\s*(yaad\s*rakh(?:o|na)|remember(?:\s+that)?)\s*[:,-]?\s*(shared\s*[:,-]\s*)?(.+)$", re.I | re.S)
@@ -31,29 +32,52 @@ def resolve_speaker(sid, token):
         return STORE.speaker("unknown"), True   # owner locked -> least privilege
     return sp, False
 
+THINK = re.compile(r"<think>.*?</think>", re.S)
+
 def stream_llama(messages):
-    body = json.dumps({"messages": messages, "stream": True, "max_tokens": CFG["max_reply_tokens"],
-                       "temperature": 0.7, "top_p": 0.9, "repeat_penalty": 1.1}).encode()
-    req = urllib.request.Request(CFG["llama_url"] + "/v1/chat/completions", body, {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=120) as r:
+    body = {"messages": messages, "stream": True, "max_tokens": CFG["max_reply_tokens"], "temperature": 0.7, "top_p": 0.9, "repeat_penalty": 1.1}
+    if components.MODELS[SETUP.model_key].get("think_off"):      # Qwen3.5 thinks by default -> short direct replies instead
+        body["chat_template_kwargs"] = {"enable_thinking": False}
+    req = urllib.request.Request(CFG["llama_url"] + "/v1/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
+    inthink, pend = False, ""
+    with urllib.request.urlopen(req, timeout=300) as r:
         for line in r:
             line = line.decode("utf-8", "ignore").strip()
             if not line.startswith("data:"):
                 continue
             data = line[5:].strip()
             if data == "[DONE]":
-                return
+                break
             try:
                 tok = json.loads(data)["choices"][0]["delta"].get("content")
             except Exception:
                 continue
-            if tok:
-                yield tok
+            if not tok:
+                continue
+            pend += tok                                           # hide any <think>…</think> that still leaks through
+            while pend:
+                if inthink:
+                    i = pend.find("</think>")
+                    if i < 0: pend = pend[-8:]; break
+                    pend, inthink = pend[i + 8:], False
+                    continue
+                i = pend.find("<think>")
+                if i >= 0:
+                    if pend[:i]: yield pend[:i]
+                    pend, inthink = pend[i + 7:], True
+                    continue
+                keep = 0                                          # keep a possible partial "<think" tag for the next chunk
+                for n in range(min(6, len(pend)), 0, -1):
+                    if "<think>".startswith(pend[-n:]): keep = n; break
+                if pend[:len(pend) - keep]: yield pend[:len(pend) - keep]
+                pend = pend[len(pend) - keep:]
+                break
+    if pend and not inthink and not "<think>".startswith(pend): yield pend
 
-def build_messages(sp, text):
+def build_messages(sp, text, script=None):
     mems = STORE.search_memories(sp, text, CFG["memory_top_k"])
     mode = STORE.get("persona_mode", "missu")
-    msgs = [{"role": "system", "content": persona.system_prompt(mode, sp, mems, character())}]
+    msgs = [{"role": "system", "content": persona.system_prompt(mode, sp, mems, character(), script)}]
     hist, budget = [], CFG["history_chars"]
     for m in reversed(STORE.recent(sp, 12)):
         line = m["text"]
@@ -67,6 +91,16 @@ def build_messages(sp, text):
     msgs += list(reversed(hist))
     msgs.append({"role": "user", "content": f"[{sp['name']}] {text}"})
     return msgs
+
+def shutdown_models(reason="close"):
+    """Close = unload FIRST (voice engines, then the LLM), prove it, then the app may exit."""
+    lu = SETUP.last_unload
+    if SETUP.closing and lu and lu.get("done") and lu.get("reason") in ("close", "exit", "atexit"): return lu     # already unloaded: idempotent
+    SETUP.closing = True
+    stt = VOICE.shutdown()
+    rep = SETUP.unload(reason)
+    rep["stt"] = stt
+    return rep
 
 class H(BaseHTTPRequestHandler):
     server_version = "Missu/0.1"
@@ -96,8 +130,13 @@ class H(BaseHTTPRequestHandler):
                 return self._json({**SETUP.status, "installed": SETUP.installed(), "missing": SETUP.missing()})
             if u.path == "/api/hardware":
                 return self._json({"hw": SETUP.detect("refresh" in q), "prefs": SETUP.prefs, "tuned": SETUP.tuned, "missing": SETUP.missing(),
-                                   "models": {k: {"label": v["label"], "mb": v["mb"]} for k, v in components.MODELS.items()},
+                                   "models": {k: {"label": v["label"], "mb": v["mb"], "params": v.get("params")} for k, v in components.MODELS.items()},
+                                   "ram_caps": components.RAM_CAPS, "idle_choices": components.IDLE_CHOICES, "profiles": list(components.PROFILES),
                                    "gpu_active": SETUP.used_gpu, "gpu_failed": SETUP.gpu_failed})
+            if u.path == "/api/mem":
+                return self._json({**SETUP.mem_report(), "stt": VOICE.mem_report(), "tuned": SETUP.tuned})
+            if u.path == "/api/voice":
+                return self._json(VOICE.info())
             if u.path == "/api/memories":
                 return self._json({"memories": STORE.list_memories(sp), "locked": locked})
             return self._json({"error": "not found"}, 404)
@@ -106,12 +145,41 @@ class H(BaseHTTPRequestHandler):
         if not full.startswith(os.path.normpath(WEB)) or not os.path.isfile(full):
             self.send_response(404); self.end_headers(); return
         b = open(full, "rb").read()
-        self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8" if full.endswith(".html") else ("image/svg+xml" if full.endswith(".svg") else "application/octet-stream"))
+        self.send_response(200); ctype = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".css": "text/css; charset=utf-8", ".png": "image/png"}.get(os.path.splitext(full)[1], "application/octet-stream")
+        self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
 
     def do_POST(self):
         if not self._ok_origin(): return self._json({"error": "origin"}, 403)
-        u = urlparse(self.path); d = self._body(); tok = self.headers.get("X-Token")
+        u = urlparse(self.path); tok = self.headers.get("X-Token")
+        if u.path == "/api/stt":                                   # raw 16 kHz mono WAV from the browser mic
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0 or n > 12_000_000: return self._json({"error": "audio size"}, 413)
+            wav = self.rfile.read(n)
+            try:
+                return self._json({"text": VOICE.transcribe(wav, parse_qs(u.query).get("lang", ["hi"])[0])})
+            except Exception as e:
+                return self._json({"error": str(e), "fallback": True}, 503)
+        d = self._body()
+        if u.path == "/api/tts":
+            try:
+                b = VOICE.synth(str(d.get("text", "")), str(d.get("lang", "hi")), str(d.get("preset", "anime")), d.get("rate", 1.0))
+            except Exception as e:
+                return self._json({"error": str(e)}, 503)
+            self.send_response(200); self.send_header("Content-Type", "audio/wav"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
+        if u.path == "/api/voice/setup/start":
+            return self._json({"ok": VOICE.start_setup(bool(d.get("tts", True)), bool(d.get("stt", True)), d.get("voices"), d.get("stt_model"))})
+        if u.path == "/api/voice/prefs":
+            VOICE.set_prefs(d); return self._json({"ok": True})
+        if u.path == "/api/voice/unload":
+            return self._json(VOICE.stop_stt("manual"))
+        if u.path in ("/api/unload", "/api/load"):
+            sp, _ = resolve_speaker(d.get("speaker"), tok)
+            if STORE.get("owner_pin") and sp["role"] != "owner": return self._json({"error": "owner only"}, 403)
+            if u.path == "/api/load":
+                SETUP.closing = False
+                threading.Thread(target=SETUP.start_llama, daemon=True).start(); STORE.audit("model_load"); return self._json({"ok": True})
+            STORE.audit("model_unload"); rep = SETUP.unload("manual"); rep["stt"] = VOICE.stop_stt("manual"); return self._json(rep)
         if u.path == "/api/setup/start":
             SETUP.start({k: d[k] for k in ("profile", "gpu", "model") if k in d}); return self._json({"ok": True})
         if u.path == "/api/hardware":
@@ -163,10 +231,11 @@ class H(BaseHTTPRequestHandler):
                 with INFER_LOCK:
                     SETUP.touch(True)
                     try:
+                        if SETUP.closing: raise OSError("closing")
                         if not SETUP.llama_up():
                             out({"w": "Missu jag rahi hai… (10-30 sec)"})
                             if not SETUP.ensure_running(120): raise OSError("model start fail")
-                        for tkn in stream_llama(build_messages(sp, text)):
+                        for tkn in stream_llama(build_messages(sp, text, d.get("script"))):
                             reply += tkn; out({"t": tkn})
                     finally:
                         SETUP.touch(False)
@@ -183,5 +252,9 @@ def make_server():
 if __name__ == "__main__":
     srv = make_server()
     print(f"Missu running on http://{CFG['host']}:{CFG['port']}  (loopback only)")
+    threading.Thread(target=SETUP.start_llama, daemon=True).start()      # model load = Missu start
     try: srv.serve_forever()
-    except KeyboardInterrupt: SETUP.stop_llama()
+    except KeyboardInterrupt:
+        print("Missu band ho rahi hai — model unload…")
+        r = shutdown_models("exit")
+        print(f"Unload: {r.get('rss_before_mb', 0)} MB model RAM -> process_gone={r.get('process_gone')} port_closed={r.get('port_closed')} freed≈{r.get('freed_mb', 0)} MB")

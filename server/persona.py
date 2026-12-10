@@ -12,7 +12,7 @@ NEUTRAL = (
     "You are Missu in neutral assistant mode: concise, factual, no roleplay. Reply in the user's language. Be honest about uncertainty. Only use the MEMORIES given below."
 )
 
-def system_prompt(mode, speaker, memories, character):
+def system_prompt(mode, speaker, memories, character, script=None):
     p = NEUTRAL if mode == "neutral" else BASE
     p += f"\nCurrent speaker: {speaker['name']} ({speaker['role']})."
     if speaker["role"] == "unknown":
@@ -21,6 +21,10 @@ def system_prompt(mode, speaker, memories, character):
         p += f" Character age: {character['age']}."
         if character["birthday_today"]:
             p += " Today is your birthday; mention it briefly and warmly."
+    if script == "devanagari":
+        p += " Voice mode: write Hindi in Devanagari script (not Roman Hindi); keep English words in English letters; short spoken sentences, no emojis, no markdown."
+    elif script == "voice":
+        p += " Voice mode: short spoken sentences, no emojis, no markdown."
     if memories:
         p += "\nMEMORIES:\n" + "\n".join(f"- {m['content']}" for m in memories)
     return p
