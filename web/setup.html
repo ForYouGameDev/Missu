@@ -7,21 +7,24 @@ h1{margin:0 0 4px;font-size:34px;letter-spacing:-.05em;color:#6e88b8}p{margin:6p
 .bar{height:10px;border-radius:9px;background:#ffffffa0;overflow:hidden;margin:18px 0 8px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#a9c7f2,#c9bce9);transition:width .4s}
 #msg{font-size:13px;min-height:18px}#err{color:#b0577a;font-size:12px;margin-top:8px}
 button{margin-top:14px;border:0;border-radius:16px;padding:11px 22px;background:linear-gradient(135deg,#a9c7f2,#c9bce9);color:#fff;font-weight:700;cursor:pointer;display:none}
-.opt{display:block;text-align:left;margin:8px 0;padding:10px 12px;border-radius:14px;background:#ffffff80;font-size:13px;cursor:pointer}</style></head><body><div class="card"><h1>missu ♡</h1><div id="ask"><p>Missu install ho gayi ✔<br>Ab uska dimaag (AI model) install karna hai — ek baar, ~450 MB, internet chahiye.</p>
-<label class="opt"><input type="radio" name="q" value="q5_k_m" checked> <b>Q5_K_M</b> — behtar quality (recommended)</label>
-<label class="opt"><input type="radio" name="q" value="q4_k_m"> <b>Q4_K_M</b> — thoda tez, kam RAM</label>
-<button id="go" style="display:inline-block">Model install karo</button></div>
+.opt{display:block;text-align:left;margin:8px 0;padding:10px 12px;border-radius:14px;background:#ffffff80;font-size:13px;cursor:pointer}select{width:100%;padding:10px;border-radius:12px;border:1px solid #ffffffd1;background:#ffffffb5;color:#526789;font-size:13px}</style></head><body><div class="card"><h1>missu ♡</h1><div id="ask"><p id="mach">Hardware detect ho raha hai…</p>
+<p>Missu install ho gayi ✔ Ab AI model install karna hai (ek baar, internet chahiye).</p>
+<select id="model"></select><select id="gpu" style="margin-top:8px"><option value="off">GPU: Off (sirf CPU)</option><option value="auto">GPU: Auto (NVIDIA/AMD mile to)</option></select>
+<button id="go" style="display:inline-block">Install karo</button><p><a href="/hardware.html" style="font-size:12px;color:#7f98c8">Aur options (RAM profile, GPU)</a></p></div>
 <div id="prog" style="display:none"><div class="bar"><i id="b"></i></div><div id="msg">Shuru ho raha hai…</div><div id="err"></div><button id="retry">Dobara try karo</button></div></div>
 <script>
 const $=s=>document.querySelector(s);let started=false;
-async function start(){const q=document.querySelector('input[name=q]:checked').value;await fetch('/api/setup/start',{method:'POST',body:JSON.stringify({quant:q})});started=true;$('#ask').style.display='none';$('#prog').style.display='block';$('#retry').style.display='none';$('#err').textContent=''}
+async function start(){await fetch('/api/setup/start',{method:'POST',body:JSON.stringify({model:$('#model').value,gpu:$('#gpu').value})});started=true;$('#ask').style.display='none';$('#prog').style.display='block';$('#retry').style.display='none';$('#err').textContent=''}
 async function tick(){
   try{const s=await (await fetch('/api/setup')).json();
-    if(s.installed&&s.stage!=='engine'&&s.stage!=='model'){$('#b').style.width='100%';$('#msg').textContent='Ready ✔';setTimeout(()=>location.replace('/'),700);return}
+    if(s.installed&&!s.running&&!(s.missing||[]).length){$('#b').style.width='100%';$('#msg').textContent='Ready ✔';setTimeout(()=>location.replace('/'),700);return}
     if(s.running&&!started){started=true;$('#ask').style.display='none';$('#prog').style.display='block'}
-    const w=s.stage==='engine'?s.pct*.15:s.stage==='model'?15+s.pct*.85:0;$('#b').style.width=w+'%';$('#msg').textContent=s.msg||'Shuru ho raha hai…';
+    const w=s.stage==='engine'?s.pct*.12:s.stage==='gpu'?12+s.pct*.1:s.stage==='model'?22+s.pct*.78:0;$('#b').style.width=w+'%';$('#msg').textContent=s.msg||'Shuru ho raha hai…';
     if(s.error){$('#err').textContent=s.error;$('#retry').style.display='inline-block'}
   }catch(e){$('#msg').textContent='Server se connect ho raha hai…'}
   setTimeout(tick,800)}
-$('#retry').onclick=start;$('#go').onclick=start;tick();
+$('#retry').onclick=start;$('#go').onclick=start;
+fetch('/api/hardware').then(r=>r.json()).then(D=>{const h=D.hw;$('#mach').textContent=`${(h.ram_total_mb/1024).toFixed(0)} GB RAM · ${h.windows.name} · ${h.cpu.name}`;
+ $('#model').innerHTML=Object.entries(D.models).map(([k,m])=>`<option value="${k}">${m.label}${k===h.rec.model?' ★':''}</option>`).join('');$('#model').value=h.rec.model;$('#gpu').value=h.rec.gpu}).catch(()=>{});
+tick();
 </script></body></html>

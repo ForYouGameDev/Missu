@@ -222,7 +222,7 @@ body.mini .action{width:46px;height:46px}body.mini .action.mic{width:56px;height
    p.innerHTML=`<label>Voice language</label><select id="lg"><option value="hi-IN">Hindi / Hinglish</option><option value="en-IN">English (India)</option></select>
    <label>Personality</label><select id="pm"><option value="missu">Missu (roleplay)</option><option value="neutral">Neutral assistant</option></select>
    <label>Birthday (MM-DD) · start age · start year (owner)</label><input id="bd" placeholder="03-10" value="${s.birthday||''}"><input id="sa" placeholder="start age" value="0"><input id="sy" placeholder="start year" value="${new Date().getFullYear()}">
-   <label>Owner name / PIN (optional)</label><input id="on" placeholder="name"><input id="op" placeholder="new PIN" type="password"><button id="sv" style="margin-top:8px;width:100%">Save</button>`;
+   <label>Owner name / PIN (optional)</label><input id="on" placeholder="name"><input id="op" placeholder="new PIN" type="password"><button id="sv" style="margin-top:8px;width:100%">Save</button><button onclick="location.href='/hardware.html'" style="margin-top:8px;width:100%;border:1px solid #ffffffc9;background:#ffffff90;border-radius:12px;padding:8px;color:#61799f">Hardware / RAM / GPU</button>`;
    $('#lg').value=lang;$('#pm').value=s.persona_mode;
    $('#sv').onclick=async()=>{lang=$('#lg').value;localStorage.setItem('missu_lang',lang);
      const b={persona_mode:$('#pm').value};if($('#bd').value){b.birthday=$('#bd').value;b.start_age=$('#sa').value;b.start_year=$('#sy').value}

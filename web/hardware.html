@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Missu — Hardware</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,system-ui,"Segoe UI",sans-serif;color:#526789}
+body{background:linear-gradient(145deg,#dceafa,#e9e9fb 52%,#d7e8f8);padding:18px;display:grid;place-items:start center}
+.card{width:min(94vw,520px);padding:22px;border-radius:26px;background:#ffffff70;border:1px solid #ffffffd0;backdrop-filter:blur(24px);box-shadow:0 18px 48px #8ab9e65c}
+h1{margin:0 0 10px;font-size:22px;color:#6e88b8}h3{margin:16px 0 6px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#8496b5}
+.row{font-size:13px;padding:5px 0;border-bottom:1px solid #ffffff99;display:flex;justify-content:space-between;gap:10px}.row b{color:#61799f;text-align:right}
+select{width:100%;padding:10px;border-radius:12px;border:1px solid #ffffffd1;background:#ffffffb5;color:#526789;font-size:13px}
+.hint{font-size:11px;color:#8b9bb7;margin:4px 0}.warn{color:#b0577a}
+button{margin-top:16px;width:100%;border:0;border-radius:16px;padding:12px;background:linear-gradient(135deg,#a9c7f2,#c9bce9);color:#fff;font-weight:700;cursor:pointer}
+a{color:#7f98c8;font-size:13px;text-decoration:none}
+</style></head><body><div class="card">
+<a href="/">‹ Back</a><h1>Hardware &amp; Performance</h1><div id="info">Detect ho raha hai…</div>
+<h3>Performance profile</h3><select id="profile"><option value="auto">Auto (mere PC ke hisaab se)</option><option value="low">Low — 4 GB RAM</option><option value="balanced">Balanced — 8 GB RAM</option><option value="high">High — 16 GB RAM</option></select>
+<div class="hint">Profile sirf upar ki limit hai; Missu hamesha abhi ki free RAM bhi dekhti hai, isliye PC hang nahi hoga.</div>
+<h3>AI model</h3><select id="model"></select><div class="hint" id="mhint"></div>
+<h3>GPU (optional)</h3><select id="gpu"><option value="off">Off — sirf CPU (safe)</option><option value="auto">Auto — sirf NVIDIA/AMD GPU mile to</option><option value="on">On — hamesha try karo (Vulkan)</option></select>
+<div class="hint" id="ghint"></div><div class="hint" id="tuned"></div>
+<button id="apply">Apply</button><div class="hint" id="out"></div></div>
+<script>
+const $=s=>document.querySelector(s);let D;
+async function load(){
+  D=await (await fetch('/api/hardware?refresh=1')).json();const h=D.hw,w=h.windows;
+  $('#info').innerHTML=[['RAM',`${(h.ram_total_mb/1024).toFixed(1)} GB (free ${(h.ram_free_mb/1024).toFixed(1)} GB)`],['CPU',`${h.cpu.name} · ${h.cpu.cores} cores · AVX2: ${h.cpu.avx2===null?'?':h.cpu.avx2?'haan':'nahi (slow)'}`],
+   ['GPU',h.gpus.length?h.gpus.map(g=>g.name+(g.kind==='discrete'?' (dedicated)':' (integrated)')).join(', '):'detect nahi hua'],['Windows',`${w.name} (build ${w.build}, ${w.arch})`]]
+   .map(r=>`<div class="row"><span>${r[0]}</span><b>${r[1].replace(/</g,'')}</b></div>`).join('')+(w.warn?`<div class="hint warn">${w.warn}</div>`:'');
+  $('#profile').value=D.prefs.profile;$('#gpu').value=D.prefs.gpu;
+  $('#model').innerHTML=Object.entries(D.models).map(([k,m])=>`<option value="${k}">${m.label}${k===h.rec.model?' ★ recommended':''}</option>`).join('');$('#model').value=D.prefs.model;
+  $('#mhint').textContent=`Tumhare PC ke liye recommended: profile ${h.rec.profile}, model ${h.rec.model}.`;
+  $('#ghint').textContent=h.discrete_gpu?'Dedicated GPU mila — Auto/On se tez ho sakta hai (Vulkan engine ~50 MB extra download).':'Dedicated GPU nahi mila. Integrated GPU (Intel HD) par aksar CPU se tez nahi hota — Off rakhna behtar hai.';
+  $('#tuned').textContent=D.tuned.ctx?`Abhi chal raha: context ${D.tuned.ctx}, threads ${D.tuned.threads}, batch ${D.tuned.batch}, GPU ${D.gpu_active?'ON':'OFF'}${D.gpu_failed?' (GPU fail hua, CPU use ho raha)':''}`:'';
+}
+$('#apply').onclick=async()=>{
+  const r=await (await fetch('/api/hardware',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:$('#profile').value,gpu:$('#gpu').value,model:$('#model').value})})).json();
+  if(r.error){$('#out').textContent='Sirf owner badal sakta hai (pehle chat me Owner chuno).';return}
+  if(r.missing&&r.missing.length){await fetch('/api/setup/start',{method:'POST',body:'{}'});location.href='/setup.html';return}
+  $('#out').textContent='Apply ho gaya — model naye settings ke saath reload ho raha hai.';setTimeout(load,4000)};
+load();
+</script></body></html>
