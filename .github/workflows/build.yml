@@ -1,0 +1,42 @@
+name: Build Missu for Windows
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Test
+        run: python tests/test_core.py
+      - name: Install build tools
+        run: pip install -r requirements-build.txt
+      - name: Build app (PyInstaller, onedir)
+        run: >
+          pyinstaller --noconfirm --noconsole --name Missu --icon assets/missu.ico
+          --paths server --add-data "web;web" --add-data "config.json;."
+          --collect-all webview app/missu_app.py
+      - name: Version
+        id: v
+        shell: bash
+        run: echo "ver=$(echo "${GITHUB_REF_NAME}" | sed 's/^v//;s/[^0-9.].*//')" >> $GITHUB_OUTPUT
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $v = "${{ steps.v.outputs.ver }}"; if (-not $v) { $v = "0.1.0" }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" installer\missu.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MissuSetup
+          path: installer/Output/MissuSetup.exe
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: installer/Output/MissuSetup.exe
