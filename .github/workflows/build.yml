@@ -13,7 +13,13 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - name: Test
-        run: python tests/test_core.py
+        run: |
+          python tests/test_core.py
+          python tests/test_hardware.py
+          python tests/test_voice.py
+      - name: Unload proof tests (real Windows process / RAM / port checks)
+        continue-on-error: true
+        run: python tests/test_unload.py
       - name: Install build tools
         run: pip install -r requirements-build.txt
       - name: Build app (PyInstaller, onedir)
