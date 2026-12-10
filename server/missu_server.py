@@ -151,18 +151,26 @@ class H(BaseHTTPRequestHandler):
         else:
             try:
                 with INFER_LOCK:
-                    for tkn in stream_llama(build_messages(sp, text)):
-                        reply += tkn; out({"t": tkn})
+                    SETUP.touch(True)
+                    try:
+                        if not SETUP.llama_up():
+                            out({"w": "Missu jag rahi hai… (10-30 sec)"})
+                            if not SETUP.ensure_running(120): raise OSError("model start fail")
+                        for tkn in stream_llama(build_messages(sp, text)):
+                            reply += tkn; out({"t": tkn})
+                    finally:
+                        SETUP.touch(False)
             except (urllib.error.URLError, ConnectionError, TimeoutError, OSError):
                 reply = "(Model offline hai — llama-server start karo. Chat aur memory kaam kar rahe hain.)"; out({"t": reply})
         STORE.add_message("missu", "missu", reply.strip() or "…", reply_to=mid)
         out({"done": True, "locked": locked})
 
+threading.Thread(target=SETUP.idle_watch, daemon=True).start()
+
 def make_server():
     return ThreadingHTTPServer((CFG["host"], CFG["port"]), H)
 
 if __name__ == "__main__":
-    SETUP.start_llama()
     srv = make_server()
     print(f"Missu running on http://{CFG['host']}:{CFG['port']}  (loopback only)")
     try: srv.serve_forever()

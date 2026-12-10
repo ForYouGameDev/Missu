@@ -6,6 +6,7 @@
   "ctx_size": 2048,
   "threads": 4,
   "max_reply_tokens": 200,
+  "idle_unload_seconds": 0,
   "history_chars": 2400,
   "memory_top_k": 4,
   "db_path": "data/missu.db"

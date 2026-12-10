@@ -6,6 +6,28 @@ MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main
 MODEL_MIN_BYTES = 300_000_000
 UA = {"User-Agent": "MissuAI-installer"}
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_JOB = None
+
+def _bind_to_job(proc):
+    """Windows: tie llama-server's life to Missu — if Missu closes OR crashes, Windows kills it (RAM freed)."""
+    global _JOB
+    if os.name != "nt": return
+    try:
+        import ctypes
+        from ctypes import wintypes as w
+        class IOC(ctypes.Structure): _fields_ = [(n, ctypes.c_ulonglong) for n in ("a", "b", "c", "d", "e", "f")]
+        class BASIC(ctypes.Structure): _fields_ = [("a", ctypes.c_int64), ("b", ctypes.c_int64), ("LimitFlags", w.DWORD), ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("e", w.DWORD), ("f", ctypes.c_size_t), ("g", w.DWORD), ("h", w.DWORD)]
+        class EXT(ctypes.Structure): _fields_ = [("Basic", BASIC), ("Io", IOC), ("p1", ctypes.c_size_t), ("p2", ctypes.c_size_t), ("p3", ctypes.c_size_t), ("p4", ctypes.c_size_t)]
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.CreateJobObjectW.restype = w.HANDLE
+        k.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
+        if _JOB is None:
+            _JOB = k.CreateJobObjectW(None, None)
+            info = EXT(); info.Basic.LimitFlags = 0x2000          # KILL_ON_JOB_CLOSE
+            k.SetInformationJobObject(_JOB, 9, ctypes.byref(info), ctypes.sizeof(info))
+        k.AssignProcessToJobObject(_JOB, w.HANDLE(int(proc._handle)))
+    except Exception:
+        pass
 
 def download(url, dest, cb, tries=4):
     part, last = dest + ".part", None
@@ -41,7 +63,7 @@ class Setup:
         self.choice_file = os.path.join(home, "model_choice.txt")
         self.choose(open(self.choice_file).read().strip() if os.path.exists(self.choice_file) else "q5_k_m")
         self.status = {"stage": "idle", "pct": 0, "msg": "", "error": "", "running": False}
-        self.proc = None
+        self.proc, self.last_used, self.busy = None, time.time(), 0
 
     def choose(self, q):
         q = q if q in ("q5_k_m", "q4_k_m") else "q5_k_m"
@@ -96,7 +118,6 @@ class Setup:
                 download(self.model_url, self.model_path, lambda d, t: self._set("model", int(d * 100 / t) if t else 0, f"Model {d >> 20} / {t >> 20} MB"))
                 if not self.model_ok(): raise RuntimeError("Model file adhoori hai, dobara try karo.")
             self._set("done", 100, "Sab ready ✔")
-            self.start_llama()
         except Exception as e:
             self._set("error", None, None, str(e))
         finally:
@@ -115,5 +136,29 @@ class Setup:
         self.proc = subprocess.Popen([exe, "-m", self.model_path, "-c", str(self.cfg["ctx_size"]), "-t", str(self.cfg["threads"]),
                                       "--host", "127.0.0.1", "--port", port], cwd=os.path.dirname(exe), creationflags=NOWIN,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        _bind_to_job(self.proc)
+    def ensure_running(self, timeout=120):
+        """Lazy start: model RAM is used only while Missu is actually in use."""
+        if self.llama_up(): return True
+        self.start_llama()
+        end = time.time() + timeout
+        while time.time() < end:
+            if self.llama_up(): return True
+            if self.proc and self.proc.poll() is not None: return False
+            time.sleep(0.5)
+        return False
+    def touch(self, busy=None):
+        self.last_used = time.time()
+        if busy is not None: self.busy = max(0, self.busy + (1 if busy else -1))
+    def idle_watch(self):
+        """Unload the model (free its RAM) after N idle seconds. 0 = never."""
+        while True:
+            time.sleep(15)
+            limit = self.cfg.get("idle_unload_seconds", 300)
+            if limit and self.proc and self.proc.poll() is None and not self.busy and time.time() - self.last_used > limit:
+                self.stop_llama()
     def stop_llama(self):
-        if self.proc and self.proc.poll() is None: self.proc.terminate()
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+            try: self.proc.wait(5)
+            except Exception: self.proc.kill()

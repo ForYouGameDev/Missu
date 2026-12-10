@@ -44,7 +44,8 @@ def main():
     mini = "--mini" in sys.argv
     if not port_open():
         srv = ms.make_server(); threading.Thread(target=srv.serve_forever, daemon=True).start()
-        threading.Thread(target=ms.SETUP.start_llama, daemon=True).start()
+    import atexit; atexit.register(ms.SETUP.stop_llama)
+    threading.Thread(target=ms.SETUP.start_llama, daemon=True).start()   # Missu start = model load (no-op until installed)
     try:
         import webview
         api = Api()
@@ -59,7 +60,7 @@ def main():
         try:
             while True: time.sleep(3600)
         except KeyboardInterrupt: pass
-    ms.SETUP.stop_llama()
+    ms.SETUP.stop_llama()      # Missu close = model unload (RAM free)
 
 if __name__ == "__main__":
     main()

@@ -173,7 +173,7 @@ body.mini .action{width:46px;height:46px}body.mini .action.mic{width:56px;height
      const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
      for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
        let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line)continue;
-         const o=JSON.parse(line);if(o.t){full+=o.t;out.textContent=full;chatbody.scrollTop=chatbody.scrollHeight;caption.textContent=full}}}
+         const o=JSON.parse(line);if(o.w){caption.textContent=o.w;out.textContent=o.w}if(o.t){full+=o.t;out.textContent=full;chatbody.scrollTop=chatbody.scrollHeight;caption.textContent=full}}}
    }catch(e){full='Server se connect nahi ho paya.';out.textContent=full}
    busy=false;state('idle',full||'…');speak(full);
  }
@@ -233,6 +233,7 @@ body.mini .action{width:46px;height:46px}body.mini .action.mic{width:56px;height
    $('#winctl').onclick=async e=>{const m=e.target.dataset&&e.target.dataset.m;if(m){await pywebview.api.set_mode(m);setMode(m)}};
    pywebview.api.get_mode().then(setMode)});
  fetch('/api/state').then(r=>r.json()).then(s=>{if(!s.installed)location.replace('/setup.html')});
+ (function warm(){fetch('/api/state').then(r=>r.json()).then(s=>{if(s.installed&&!s.model_ready){caption.textContent='Missu jag rahi hai…';setTimeout(warm,1500)}else if(s.model_ready&&caption.textContent==='Missu jag rahi hai…'){caption.textContent="I'm here with you."}}).catch(()=>{})})();
  loadState();
  window.addEventListener('load',()=>setTimeout(()=>intro.classList.add('hide'),3400));
 })();
