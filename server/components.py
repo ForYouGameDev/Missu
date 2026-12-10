@@ -38,9 +38,18 @@ class Setup:
     def __init__(self, home, cfg):
         self.home, self.cfg = home, cfg
         self.bin_dir = os.path.join(home, "bin")
-        self.model_path = os.path.join(home, cfg["model_file"])
+        self.choice_file = os.path.join(home, "model_choice.txt")
+        self.choose(open(self.choice_file).read().strip() if os.path.exists(self.choice_file) else "q5_k_m")
         self.status = {"stage": "idle", "pct": 0, "msg": "", "error": "", "running": False}
         self.proc = None
+
+    def choose(self, q):
+        q = q if q in ("q5_k_m", "q4_k_m") else "q5_k_m"
+        self.quant = q
+        self.model_path = os.path.join(self.home, f"models/qwen2.5-0.5b-instruct-{q}.gguf")
+        self.model_url = MODEL_URL.replace("q5_k_m", q)
+        try: open(self.choice_file, "w").write(q)
+        except OSError: pass
 
     def server_exe(self):
         for root, _, files in os.walk(self.bin_dir):
@@ -54,8 +63,9 @@ class Setup:
         for k, v in (("stage", stage), ("pct", pct), ("msg", msg), ("error", error)):
             if v is not None: self.status[k] = v
 
-    def start(self):
+    def start(self, quant=None):
         if self.status["running"] or self.installed(): return
+        if quant: self.choose(quant)
         self.status.update(running=True, error="")
         threading.Thread(target=self._run, daemon=True).start()
 
@@ -83,7 +93,7 @@ class Setup:
                 if not ok: raise RuntimeError("Engine is CPU par nahi chala (shayad AVX nahi). Issue report karo / no-AVX build chahiye.")
             if not self.model_ok():
                 self._set("model", 0, "Qwen2.5-0.5B model download…")
-                download(self.cfg.get("model_url", MODEL_URL), self.model_path, lambda d, t: self._set("model", int(d * 100 / t) if t else 0, f"Model {d >> 20} / {t >> 20} MB"))
+                download(self.model_url, self.model_path, lambda d, t: self._set("model", int(d * 100 / t) if t else 0, f"Model {d >> 20} / {t >> 20} MB"))
                 if not self.model_ok(): raise RuntimeError("Model file adhoori hai, dobara try karo.")
             self._set("done", 100, "Sab ready ✔")
             self.start_llama()

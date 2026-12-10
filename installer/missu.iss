@@ -38,7 +38,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing WebView2 runtime..."; Flags: waituntilterminated skipifdoesntexist; Check: NeedsWebView2
-Filename: "{app}\Missu.exe"; Description: "Launch Missu (first run downloads engine + model)"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Missu.exe"; Description: "Launch Missu (then choose to install the model)"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; user data (%LOCALAPPDATA%\MissuAI: memories, model) is kept on uninstall on purpose

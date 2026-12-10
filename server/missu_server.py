@@ -93,7 +93,7 @@ class H(BaseHTTPRequestHandler):
                                    "owner_locked": bool(STORE.get("owner_pin")), "birthday": STORE.get("birthday"),
                                    "installed": SETUP.installed(), "model_ready": SETUP.llama_up()})
             if u.path == "/api/setup":
-                return self._json({**SETUP.status, "installed": SETUP.installed()})
+                return self._json({**SETUP.status, "installed": SETUP.installed(), "engine": bool(SETUP.server_exe()), "quant": SETUP.quant})
             if u.path == "/api/memories":
                 return self._json({"memories": STORE.list_memories(sp), "locked": locked})
             return self._json({"error": "not found"}, 404)
@@ -109,7 +109,7 @@ class H(BaseHTTPRequestHandler):
         if not self._ok_origin(): return self._json({"error": "origin"}, 403)
         u = urlparse(self.path); d = self._body(); tok = self.headers.get("X-Token")
         if u.path == "/api/setup/start":
-            SETUP.start(); return self._json({"ok": True})
+            SETUP.start(str(d.get("quant", ""))); return self._json({"ok": True})
         if u.path == "/api/unlock":
             if STORE.get("owner_pin") == pin_hash(str(d.get("pin", ""))):
                 t = secrets.token_urlsafe(16); TOKENS[t] = "owner"; STORE.audit("owner_unlock"); return self._json({"token": t})
